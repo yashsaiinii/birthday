@@ -77,6 +77,7 @@ textarea{width:100%;min-height:128px;border:0;background:transparent;resize:none
 <div id="rs" class="hide" style="width:100%;max-width:380px">
 <h2 style="margin-top:26px">Will you come?</h2>
 <div class="row"><button class="btn" id="yes">Yes 🎉</button><button class="btn" id="no">No</button></div>
+<p class="sm" id="rs-status" role="status" aria-live="polite"></p>
 <div class="msg" id="rm" style="font-size:20px"></div>
 <div id="nt" class="hide">
 <p class="sm" id="gf" style="font-size:16px;color:#111">For me? People matter 🤍, not gifts. When you come, please write something about me on a paper and bring it along.</p>
@@ -91,6 +92,7 @@ textarea{width:100%;min-height:128px;border:0;background:transparent;resize:none
 
 <script>
 const WA="918168225647";
+const SHEETS_URL="https://script.google.com/macros/s/AKfycbzc1zMd40QATSZF4cBbHZ-v9yelRWAUYLm0WA7pORgcJWz0Wte_MBK57WCklIo2KDAU/exec";
 const M={
 rishav:["Rishav","bihari babu aapke Baap dada gye hai kabhi Starbucks?"],
 mahak:["Mahak","🎉"],
@@ -125,7 +127,7 @@ function emo(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),
   while(m=RX.exec(s)){f.append(s.slice(last,m.index),imgEl(m[0]));last=m.index+m[0].length}
   f.append(s.slice(last));n.replaceWith(f)})}
 const $=i=>document.getElementById(i);
-let me=null,ans="",typed=false;
+let me=null,ans="",typed=false,saveVersion=0,lastRsvpTimestamp=0;
 const bg=$("bg");bg.volume=.2;
 function go(n){document.querySelectorAll(".pg").forEach(p=>p.classList.remove("on"));$("p"+n).classList.add("on");scrollTo(0,0);emo(document.body)}
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
@@ -169,15 +171,28 @@ function pick(a){ans=a;$("yes").classList.toggle("sel",a==="Yes");$("no").classL
  $("rm").textContent=a==="Yes"?"Thank You I will be happy to see you all 🤝🏻":"it’s my last birthday in college. Think Twice.";
  $("gf").classList.toggle("hide",a!=="Yes");
  $("nl").textContent=a==="Yes"?"Anything you want to tell me? (optional)":"If you can’t come, tell me why (optional)";
- $("nt").classList.remove("hide");$("sd").classList.remove("hide");$("ty").classList.add("hide");emo($("rs"))}
+ $("nt").classList.remove("hide");$("sd").classList.remove("hide");$("ty").classList.add("hide");emo($("rs"));
+ const version=++saveVersion;
+ saveRsvp().then(()=>{if(version===saveVersion)$("rs-status").textContent="Your response was submitted to the RSVP log."}).catch(()=>{if(version===saveVersion)$("rs-status").textContent="Could not submit your response. Check the sheet setup and try again."})}
 $("yes").onclick=()=>pick("Yes");$("no").onclick=()=>pick("No");
-$("sd").onclick=()=>{
+$("sd").onclick=async()=>{
  const nm=$("wn").value.trim()||me[0];
  let m=`Hi Yash, ${nm} here. RSVP: ${ans==="Yes"?"Yes, I’m coming 🎉":"No, can’t make it"}`;
  const note=$("tx").value.trim();
  if(note)m+=`\n\n${ans==="Yes"?"Note":"Reason"}:\n${note}`;
  const url=(WA.includes("X")?"https://wa.me/":"https://wa.me/"+WA)+"?text="+encodeURIComponent(m);
+ $("sd").disabled=true;
+ const version=++saveVersion;
+ try{await saveRsvp(note);if(version===saveVersion)$("rs-status").textContent="Your response was submitted to the RSVP log."}
+ catch{if(version===saveVersion)$("rs-status").textContent="Could not submit your response. Check the sheet setup and try again."; $("sd").disabled=false;return}
  $("np").animate([{transform:"none",opacity:1},{transform:"translateY(-120px) scale(.3) rotate(8deg)",opacity:0}],{duration:900,easing:"ease-in",fill:"forwards"});
  setTimeout(()=>{$("ty").classList.remove("hide");location.href=url},900)};
+async function saveRsvp(note=""){
+ if(!SHEETS_URL)throw new Error("Google Sheets endpoint is not configured");
+ if(!me||!ans)throw new Error("Respondent and answer are required");
+ const timestamp=lastRsvpTimestamp=Math.max(Date.now(),lastRsvpTimestamp+1);
+ await fetch(SHEETS_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},
+  body:JSON.stringify({name:me[0],answer:ans,note,timestamp})});
+}
 emo(document.body);
 </script></body></html>
